@@ -286,46 +286,6 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
   test("5. static export has no 127.0.0.1 and loads cleanly under firebase.json CSP", async ({
     page,
   }) => {
-    await mockBackendApis(page);
-    await page.goto("/");
-
-    await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
-    await expect(page.getByTestId("demo-data-badge")).toBeVisible();
-    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
-    await expect(page.getByTestId("usage-byok-disclaimer")).toContainText("BYOK");
-    await expect(page.getByTestId("usage-forecast-section")).toContainText("non stimato");
-    await expect(page.getByTestId("forecast-current-interval")).toContainText("Atteso: $2.50");
-    await expect(page.getByTestId("forecast-next-interval")).toContainText("Atteso: $2.80");
-  });
-
-  test("4. demo badge shows when summary fails and unavailable forecast is distinct from insufficient history", async ({
-    page,
-  }) => {
-    await mockBackendApis(page);
-
-    // Case A: summary fails, forecast returns demo data -> demo badge still visible
-    await page.route("**/api/usage/summary", async (route) => {
-      await route.fulfill({ status: 500, body: "error" });
-    });
-    await page.goto("/");
-    await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
-    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
-
-    // Case B: summary ok, forecast fails -> shows unavailable message, NOT insufficient history
-    await mockBackendApis(page);
-    await page.route("**/api/usage/forecast", async (route) => {
-      await route.fulfill({ status: 500, body: "error" });
-    });
-    await page.goto("/");
-    await expect(page.getByTestId("forecast-unavailable-msg")).toContainText(
-      "Previsione non disponibile"
-    );
-    await expect(page.getByTestId("forecast-insufficient-msg")).toHaveCount(0);
-  });
-
-  test("5. static export has no 127.0.0.1 and loads cleanly under firebase.json CSP", async ({
-    page,
-  }) => {
     const outDir = path.resolve(process.cwd(), "out");
     const stack = [outDir];
     while (stack.length > 0) {
