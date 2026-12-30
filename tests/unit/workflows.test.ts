@@ -24,7 +24,12 @@ test("all GitHub Actions workflows enforce minimal permissions, no pull_request_
   const files = fs
     .readdirSync(WORKFLOWS_DIR)
     .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"));
-  assert.ok(files.length >= 3, "Expected ci.yml, pages.yml, and dependabot-automerge.yml");
+  assert.ok(files.length >= 2, "Expected ci.yml and dependabot-automerge.yml");
+  assert.equal(
+    fs.existsSync(path.join(WORKFLOWS_DIR, "pages.yml")),
+    false,
+    "pages.yml must be removed"
+  );
 
   for (const file of files) {
     const raw = fs.readFileSync(path.join(WORKFLOWS_DIR, file), "utf-8");
@@ -66,12 +71,8 @@ test("all GitHub Actions workflows enforce minimal permissions, no pull_request_
       for (const step of job.steps ?? []) {
         if (!step.uses || step.uses.startsWith("./")) continue;
         const hasFullSha = /@[0-9a-f]{40}$/.test(step.uses);
-        const isPagesUnverifiedTodo =
-          step.uses.startsWith("actions/configure-pages@") ||
-          step.uses.startsWith("actions/upload-pages-artifact@") ||
-          step.uses.startsWith("actions/deploy-pages@");
         assert.ok(
-          hasFullSha || isPagesUnverifiedTodo,
+          hasFullSha,
           `${file} job '${jobName}' action '${step.uses}' must be pinned to 40-char SHA`
         );
       }
@@ -131,20 +132,13 @@ test("dependabot.yml ignores semver-major and groups minor/patch updates", () =>
   }
 });
 
-test("ruleset main.json contexts match ci.yml PR job names, pages.yml skips PRs, and admin bypass is configured", () => {
+test("ruleset main.json contexts match ci.yml PR job names and admin bypass is configured", () => {
   const ciRaw = fs.readFileSync(path.join(WORKFLOWS_DIR, "ci.yml"), "utf-8");
-  const pagesRaw = fs.readFileSync(path.join(WORKFLOWS_DIR, "pages.yml"), "utf-8");
   const ciDoc = yaml.load(ciRaw) as WorkflowDoc;
-  const pagesDoc = yaml.load(pagesRaw) as WorkflowDoc;
 
   assert.ok(
     Object.prototype.hasOwnProperty.call(ciDoc.on ?? {}, "pull_request"),
     "ci.yml must run on pull_request"
-  );
-  assert.equal(
-    Object.prototype.hasOwnProperty.call(pagesDoc.on ?? {}, "pull_request"),
-    false,
-    "pages.yml must NOT run on pull_request"
   );
 
   const ciJobNames = new Set(
