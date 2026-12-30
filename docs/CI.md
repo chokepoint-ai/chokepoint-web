@@ -47,7 +47,7 @@ La richiesta automatica di Copilot **non** si attiva da solo file nel repo: va a
 - **Deploy manuale CLI (attuale):**
   - Sito principale dev: `firebase deploy --only hosting --project chokepoint-ai-dev`
   - Anteprima PR: `firebase hosting:channel:deploy pr-N --expires 7d`
-- **`.github/workflows/firebase-preview.yml`**: crea un Preview Channel temporaneo (`pr-N`, `expires: 7d`) su ogni PR interna (`head.repo.full_name == github.repository`, mai eseguito su fork), autenticandosi tramite Workload Identity Federation (`vars.GCP_WIF_PROVIDER`, `vars.GCP_HOSTING_SA`, `vars.FIREBASE_PROJECT_ID` con default `chokepoint-ai-dev`, nessuna chiave JSON).
+- **`.github/workflows/firebase-preview.yml`**: crea un Preview Channel temporaneo (`pr-N`, `expires: 7d`) su ogni PR interna (`head.repo.full_name == github.repository`, mai eseguito su fork), autenticandosi tramite Workload Identity Federation (`vars.GCP_WORKLOAD_IDENTITY_PROVIDER`, `vars.GCP_SERVICE_ACCOUNT`, `vars.FIREBASE_PROJECT_ID` con default `chokepoint-ai-dev`, nessuna chiave JSON).
 - **Come provare il login sulle anteprime:** Firebase Authentication **non supporta wildcard** nei domini autorizzati (es. `*--*.web.app`), mentre ogni Preview Channel genera un sottodominio diverso per PR. Per testare il login usare uno di questi due approcci:
   1. **Canale fisso `dev`:** distribuire manualmente su un canale con nome fisso (`firebase hosting:channel:deploy dev`) e aggiungere il relativo hostname fisso (`<site>--dev-<hash>.web.app`) ai domini autorizzati di Firebase Auth.
   2. **Emulatore locale:** eseguire i test di login in locale contro Firebase Auth Emulator (`localhost` è già autorizzato di default).
