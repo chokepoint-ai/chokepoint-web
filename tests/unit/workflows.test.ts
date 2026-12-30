@@ -7,6 +7,7 @@ import yaml from "js-yaml";
 const WORKFLOWS_DIR = path.resolve(import.meta.dirname, "../../.github/workflows");
 
 interface WorkflowJob {
+  name?: string;
   if?: string;
   permissions?: Record<string, string>;
   steps?: Array<{ uses?: string; if?: string; run?: string }>;
@@ -126,6 +127,57 @@ test("dependabot.yml ignores semver-major and groups minor/patch updates", () =>
     assert.ok(
       grouped.includes("minor") && grouped.includes("patch"),
       `${upd["package-ecosystem"]} must group minor and patch`
+    );
+  }
+});
+
+test("ruleset main.json contexts match ci.yml PR job names, pages.yml skips PRs, and admin bypass is configured", () => {
+  const ciRaw = fs.readFileSync(path.join(WORKFLOWS_DIR, "ci.yml"), "utf-8");
+  const pagesRaw = fs.readFileSync(path.join(WORKFLOWS_DIR, "pages.yml"), "utf-8");
+  const ciDoc = yaml.load(ciRaw) as WorkflowDoc;
+  const pagesDoc = yaml.load(pagesRaw) as WorkflowDoc;
+
+  assert.ok(
+    Object.prototype.hasOwnProperty.call(ciDoc.on ?? {}, "pull_request"),
+    "ci.yml must run on pull_request"
+  );
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(pagesDoc.on ?? {}, "pull_request"),
+    false,
+    "pages.yml must NOT run on pull_request"
+  );
+
+  const ciJobNames = new Set(
+    Object.entries(ciDoc.jobs ?? {}).map(([jobId, job]) => job.name ?? jobId)
+  );
+
+  const rulesetPath = path.resolve(WORKFLOWS_DIR, "../rulesets/main.json");
+  const ruleset = JSON.parse(fs.readFileSync(rulesetPath, "utf-8")) as {
+    bypass_actors?: Array<{ actor_id?: number; actor_type?: string; bypass_mode?: string }>;
+    rules?: Array<{
+      type?: string;
+      parameters?: {
+        required_approving_review_count?: number;
+        required_status_checks?: Array<{ context?: string }>;
+      };
+    }>;
+  };
+
+  const adminBypass = ruleset.bypass_actors?.find(
+    (a) => a.actor_type === "RepositoryRole" && a.actor_id === 5 && a.bypass_mode === "always"
+  );
+  assert.ok(adminBypass, "Ruleset must include Admin RepositoryRole (id 5) bypass");
+
+  const prRule = ruleset.rules?.find((r) => r.type === "pull_request");
+  assert.equal(prRule?.parameters?.required_approving_review_count, 0);
+
+  const checksRule = ruleset.rules?.find((r) => r.type === "required_status_checks");
+  const contexts = (checksRule?.parameters?.required_status_checks ?? []).map((c) => c.context ?? "");
+  assert.equal(contexts.length, 5);
+  for (const ctx of contexts) {
+    assert.ok(
+      ciJobNames.has(ctx),
+      `Ruleset required check context '${ctx}' must match a ci.yml job name`
     );
   }
 });
