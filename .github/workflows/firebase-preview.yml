@@ -17,7 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      vars.FIREBASE_PROJECT_ID != '' &&
       vars.GCP_WIF_PROVIDER != '' &&
       vars.GCP_HOSTING_SA != ''
     permissions:
@@ -53,6 +52,7 @@ jobs:
         uses: FirebaseExtended/action-hosting-deploy@0cbcac4740c2bfb00d632f0b863b57713124eb5a # v0.9.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
-          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'chokepoint-ai-dev' }}
+          channelId: pr-${{ github.event.pull_request.number }}
           expires: 7d
           entryPoint: .

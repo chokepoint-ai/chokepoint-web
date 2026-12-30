@@ -31,6 +31,7 @@ La richiesta automatica di Copilot **non** si attiva da solo file nel repo: va a
   2. **Importare il ruleset** `.github/rulesets/main.json` su `main` con tutti i check obbligatori.
   3. **Solo dopo** abilitare **"Allow auto-merge"** in *Repository -> Settings -> General -> Pull Requests*, così `main` è già protetto prima che l'auto-merge possa operare.
 
+<<<<<<< HEAD
 ## 4. Politica di Merge delle PR
 - **Merge controllato via auto-merge di GitHub:** ogni PR verso `main` si unisce tramite l'auto-merge nativo di GitHub **solo quando** ricorrono tutte le seguenti condizioni:
   1. Tutti e 5 i controlli obbligatori (`gitleaks`, `lint-and-types`, `unit-tests`, `build-static`, `e2e-playwright`) sono verdi.
@@ -41,8 +42,12 @@ La richiesta automatica di Copilot **non** si attiva da solo file nel repo: va a
 - **Verifica post-merge:** dopo ogni merge su `main`, verificare il completamento del deploy su GitHub Pages e la corretta disponibilità del sito pubblico.
 
 ## 5. Firebase Hosting & Preview Channels (Sviluppo)
-- **`firebase.json`**: configura l'export statico `out/`, gli header di sicurezza (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`), `X-Robots-Tag: noindex, nofollow` (da rimuovere in produzione insieme a `NEXT_PUBLIC_NOINDEX=false`), regole di cache (`/_next/static/**` `immutable`, `**/*.html` `no-cache`) e rewrite `/api/**` verso `chokepoint-core` (`us-central1`, servizio chiuso finché non approvato).
-- **`.github/workflows/firebase-preview.yml`**: crea un Preview Channel temporaneo (`expires: 7d`) su ogni PR interna (`head.repo.full_name == github.repository`, mai eseguito su fork), autenticandosi tramite Workload Identity Federation (`vars.GCP_WIF_PROVIDER`, `vars.GCP_HOSTING_SA`, `vars.FIREBASE_PROJECT_ID`, nessuna chiave JSON).
+- **Sito di sviluppo:** ID `chokepoint-ai-dev` (`https://chokepoint-ai-dev.web.app` / `https://chokepoint-ai-dev.firebaseapp.com`), nessun dominio personalizzato, niente Analytics. GitHub Pages (`chokepoint-ai.lucasacchi.net`) resta come vetrina.
+- **`firebase.json`**: configura l'export statico `out/`, gli header di sicurezza (`Content-Security-Policy` basata su hash SHA-256, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`), `X-Robots-Tag: noindex, nofollow` (da rimuovere in produzione insieme a `NEXT_PUBLIC_NOINDEX=false`), regole di cache (`/_next/static/**` `immutable`, `**/*.html` `no-cache`) e rewrite `/api/**` verso `chokepoint-core` (`us-central1`, servizio chiuso finché non approvato).
+- **Deploy manuale CLI (attuale):**
+  - Sito principale dev: `firebase deploy --only hosting --project chokepoint-ai-dev`
+  - Anteprima PR: `firebase hosting:channel:deploy pr-N --expires 7d`
+- **`.github/workflows/firebase-preview.yml`**: crea un Preview Channel temporaneo (`pr-N`, `expires: 7d`) su ogni PR interna (`head.repo.full_name == github.repository`, mai eseguito su fork), autenticandosi tramite Workload Identity Federation (`vars.GCP_WIF_PROVIDER`, `vars.GCP_HOSTING_SA`, `vars.FIREBASE_PROJECT_ID` con default `chokepoint-ai-dev`, nessuna chiave JSON).
 - **Come provare il login sulle anteprime:** Firebase Authentication **non supporta wildcard** nei domini autorizzati (es. `*--*.web.app`), mentre ogni Preview Channel genera un sottodominio diverso per PR. Per testare il login usare uno di questi due approcci:
   1. **Canale fisso `dev`:** distribuire manualmente su un canale con nome fisso (`firebase hosting:channel:deploy dev`) e aggiungere il relativo hostname fisso (`<site>--dev-<hash>.web.app`) ai domini autorizzati di Firebase Auth.
   2. **Emulatore locale:** eseguire i test di login in locale contro Firebase Auth Emulator (`localhost` è già autorizzato di default).
