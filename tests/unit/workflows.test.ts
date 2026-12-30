@@ -132,7 +132,7 @@ test("dependabot.yml ignores semver-major and groups minor/patch updates", () =>
   }
 });
 
-test("ruleset main.json contexts match ci.yml PR job names and admin bypass is configured", () => {
+test("ruleset main.json contexts match ci.yml PR job names and has no bypass actors", () => {
   const ciRaw = fs.readFileSync(path.join(WORKFLOWS_DIR, "ci.yml"), "utf-8");
   const ciDoc = yaml.load(ciRaw) as WorkflowDoc;
 
@@ -157,10 +157,11 @@ test("ruleset main.json contexts match ci.yml PR job names and admin bypass is c
     }>;
   };
 
-  const adminBypass = ruleset.bypass_actors?.find(
-    (a) => a.actor_type === "RepositoryRole" && a.actor_id === 5 && a.bypass_mode === "always"
+  assert.deepEqual(
+    ruleset.bypass_actors ?? [],
+    [],
+    "Ruleset must NOT allow any bypass actors"
   );
-  assert.ok(adminBypass, "Ruleset must include Admin RepositoryRole (id 5) bypass");
 
   const prRule = ruleset.rules?.find((r) => r.type === "pull_request");
   assert.equal(prRule?.parameters?.required_approving_review_count, 0);
