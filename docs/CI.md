@@ -1,7 +1,7 @@
 # CI, Firebase Hosting e Revisione PR (`chokepoint-frontend`)
 
 ## 1. Workflow configurati
-- **`.github/workflows/ci.yml`** (`pull_request` e `push` su `main`):
+- **`.github/workflows/ci.yml`** (`pull_request` e `push` su `main`, più `workflow_call`):
   - `gitleaks`: scansione storia completa (`fetch-depth: 0`).
   - `lint-and-types`: `tsc --noEmit` (`strict`) e blocco su qualsiasi uso di `any`.
   - `unit-tests`: test unitari su `config` (`NEXT_PUBLIC_API_BASE_URL`), `firebase.json` e sicurezza workflow.
