@@ -181,3 +181,37 @@ test("ruleset main.json contexts match ci.yml PR job names, pages.yml skips PRs,
     );
   }
 });
+
+test("firebase-live.yml deploys live from main after CI gate using WIF and pinned firebase-tools", () => {
+  const filePath = path.join(WORKFLOWS_DIR, "firebase-live.yml");
+  assert.ok(fs.existsSync(filePath), "firebase-live.yml must exist");
+  const raw = fs.readFileSync(filePath, "utf-8");
+  const doc = yaml.load(raw) as WorkflowDoc;
+
+  assert.equal(doc.permissions?.contents, "read");
+  assert.ok(
+    Object.prototype.hasOwnProperty.call(doc.on ?? {}, "push"),
+    "firebase-live.yml must trigger on push to main"
+  );
+  assert.ok(
+    Object.prototype.hasOwnProperty.call(doc.on ?? {}, "workflow_dispatch"),
+    "firebase-live.yml must support workflow_dispatch"
+  );
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(doc.on ?? {}, "pull_request"),
+    false,
+    "firebase-live.yml must NOT run on pull_request"
+  );
+
+  const deployJob = doc.jobs?.deploy;
+  assert.ok(deployJob, "Expected 'deploy' job");
+  assert.equal(deployJob.permissions?.contents, "read");
+  assert.equal(deployJob.permissions?.["id-token"], "write");
+  assert.match(raw, /needs:\s*ci/);
+  assert.match(raw, /vars\.GCP_WORKLOAD_IDENTITY_PROVIDER/);
+  assert.match(raw, /vars\.GCP_SERVICE_ACCOUNT/);
+  assert.match(raw, /vars\.FIREBASE_PROJECT_ID/);
+  assert.match(raw, /NEXT_PUBLIC_API_BASE_URL/);
+  assert.match(raw, /NEXT_PUBLIC_NOINDEX/);
+  assert.match(raw, /npx --yes firebase-tools@[0-9]+\.[0-9]+\.[0-9]+ deploy\s+--only hosting/);
+});
