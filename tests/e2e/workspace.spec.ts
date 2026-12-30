@@ -132,6 +132,71 @@ async function mockBackendApis(page: Page): Promise<void> {
       body: JSON.stringify(found),
     });
   });
+
+  await page.route("**/api/usage/summary", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        tenant_id: "local-dev-user",
+        month: "2026-12",
+        pricing_version: "2026-12-30.v3",
+        disclaimer:
+          "Stima indicativa basata sui prezzi di listino pubblici; il conto reale è quello del tuo provider BYOK.",
+        current_month: {
+          calls: 12,
+          errors: 0,
+          input_tokens: 150000,
+          output_tokens: 30000,
+          estimated_cost_usd: 1.25,
+          cost_status: "estimated",
+        },
+        by_provider_model: [
+          {
+            provider: "openai",
+            model: "gpt-4o-mini",
+            calls: 10,
+            errors: 0,
+            input_tokens: 100000,
+            output_tokens: 20000,
+            estimated_cost_usd: 1.25,
+            cost_status: "estimated",
+          },
+          {
+            provider: "openrouter",
+            model: "custom-unlisted",
+            calls: 2,
+            errors: 0,
+            input_tokens: 50000,
+            output_tokens: 10000,
+            estimated_cost_usd: null,
+            cost_status: "unknown",
+          },
+        ],
+        monthly_history: [],
+      }),
+    });
+  });
+
+  await page.route("**/api/usage/forecast", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        tenant_id: "local-dev-user",
+        month: "2026-12",
+        status: "ok",
+        status_label: "stima con intervallo",
+        disclaimer:
+          "Stima indicativa basata sui prezzi di listino pubblici; il conto reale è quello del tuo provider BYOK.",
+        warning: null,
+        linear_pace_projection: 2.5,
+        interval: { low: 1.8, expected: 2.5, high: 3.2 },
+        end_of_current_month: { low: 1.8, expected: 2.5, high: 3.2 },
+        end_of_next_month: { low: 2.0, expected: 2.8, high: 3.6 },
+      }),
+    });
+  });
 }
 
 test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
@@ -174,5 +239,45 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
     await page.getByTestId("human-approval-checkbox").check();
     await page.getByTestId("approve-stream-btn").click();
     await expect(page.getByTestId("approve-stream-btn")).toHaveText("Stream Approvato");
+  });
+
+  test("3. usage summary, unknown model label, forecast intervals and BYOK disclaimer", async ({
+    page,
+  }) => {
+    await mockBackendApis(page);
+    await page.goto("/");
+
+    await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
+    await expect(page.getByTestId("usage-byok-disclaimer")).toContainText("BYOK");
+    await expect(page.getByTestId("usage-forecast-section")).toContainText("non stimato");
+    await expect(page.getByTestId("forecast-current-interval")).toContainText("Atteso: $2.50");
+    await expect(page.getByTestId("forecast-next-interval")).toContainText("Atteso: $2.80");
+  });
+
+  test("4. demo badge shows when summary fails and unavailable forecast is distinct from insufficient history", async ({
+    page,
+  }) => {
+    await mockBackendApis(page);
+
+    // Case A: summary fails, forecast returns demo data -> demo badge still visible
+    await page.route("**/api/usage/summary", async (route) => {
+      await route.fulfill({ status: 500, body: "error" });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
+
+    // Case B: summary ok, forecast fails -> shows unavailable message, NOT insufficient history
+    await mockBackendApis(page);
+    await page.route("**/api/usage/forecast", async (route) => {
+      await route.fulfill({ status: 500, body: "error" });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("forecast-unavailable-msg")).toContainText(
+      "Previsione non disponibile"
+    );
+    await expect(page.getByTestId("forecast-insufficient-msg")).toHaveCount(0);
   });
 });
