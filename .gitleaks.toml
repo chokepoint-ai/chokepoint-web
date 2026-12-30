@@ -1,0 +1,11 @@
+title = "ChokePoint AI Frontend Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore example env file and test placeholders"
+paths = [
+  '''^\.env\.example$''',
+  '''^tests/e2e/workspace\.spec\.ts$''',
+]

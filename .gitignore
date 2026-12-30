@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Next.js build & static export
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Environment (NEVER commit real env files)
+.env
+.env.*
+!.env.example
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+
+# OS
+.DS_Store
+Thumbs.db
