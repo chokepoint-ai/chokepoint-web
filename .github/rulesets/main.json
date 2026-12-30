@@ -1,0 +1,47 @@
+{
+  "name": "Protect main with CI and Copilot review",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/main"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": true,
+        "automatic_copilot_code_review_enabled": true,
+        "copilot_review_on_push": true,
+        "copilot_review_draft_pull_requests": true
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          { "context": "gitleaks" },
+          { "context": "lint-and-types" },
+          { "context": "unit-tests" },
+          { "context": "build-static" },
+          { "context": "e2e-playwright" }
+        ]
+      }
+    }
+  ]
+}
