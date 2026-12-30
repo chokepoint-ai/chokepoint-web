@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { AuthPanel } from "@/components/AuthPanel";
 import { BottleneckMapper } from "@/components/BottleneckMapper";
 import { LlmSettingsModal } from "@/components/LlmSettingsModal";
+import { ProfileMemoryPanel } from "@/components/ProfileMemoryPanel";
 import { ProofInspector } from "@/components/ProofInspector";
 import { StreamWorkspace } from "@/components/StreamWorkspace";
 import { UsageForecastPanel } from "@/components/UsageForecastPanel";
@@ -291,6 +293,11 @@ export default function HomePage() {
       />
 
       <UsageForecastPanel summary={usageSummary} forecast={usageForecast} />
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <AuthPanel />
+        <ProfileMemoryPanel />
+      </div>
     </div>
   );
 }
