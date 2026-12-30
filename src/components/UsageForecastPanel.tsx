@@ -25,7 +25,10 @@ export function UsageForecastPanel({
     return null;
   }
 
-  const showDemoBadge = isDemoData ?? summary?.tenant_id === "local-dev-user";
+  const showDemoBadge =
+    isDemoData ??
+    (summary?.tenant_id === "local-dev-user" ||
+      forecast?.tenant_id === "local-dev-user");
 
   return (
     <section
@@ -117,7 +120,11 @@ export function UsageForecastPanel({
           <div className="text-xs font-semibold text-slate-400">
             Stima Fine Mese Corrente
           </div>
-          {forecast?.status === "ok" && forecast.end_of_current_month ? (
+          {!forecast ? (
+            <div className="mt-2 text-xs text-slate-400" data-testid="forecast-unavailable-msg">
+              Previsione non disponibile.
+            </div>
+          ) : forecast.status === "ok" && forecast.end_of_current_month ? (
             <div className="mt-2 flex flex-col gap-1 text-xs text-slate-200" data-testid="forecast-current-interval">
               <div>Basso: ${forecast.end_of_current_month.low.toFixed(2)}</div>
               <div className="font-semibold text-violet-300">
@@ -127,9 +134,9 @@ export function UsageForecastPanel({
             </div>
           ) : (
             <div className="mt-2 flex flex-col gap-1 text-xs text-amber-300" data-testid="forecast-insufficient-msg">
-              <div>{forecast?.warning ?? "Storico insufficiente."}</div>
-              {forecast?.linear_pace_projection !== null &&
-                forecast?.linear_pace_projection !== undefined && (
+              <div>{forecast.warning ?? "Storico insufficiente."}</div>
+              {forecast.linear_pace_projection !== null &&
+                forecast.linear_pace_projection !== undefined && (
                   <div className="font-mono text-slate-300">
                     Proiezione ritmo lineare: ${forecast.linear_pace_projection.toFixed(2)}
                   </div>
@@ -143,7 +150,11 @@ export function UsageForecastPanel({
           <div className="text-xs font-semibold text-slate-400">
             Stima Fine Mese Prossimo
           </div>
-          {forecast?.status === "ok" && forecast.end_of_next_month ? (
+          {!forecast ? (
+            <div className="mt-2 text-xs text-slate-400">
+              Previsione non disponibile.
+            </div>
+          ) : forecast.status === "ok" && forecast.end_of_next_month ? (
             <div className="mt-2 flex flex-col gap-1 text-xs text-slate-200" data-testid="forecast-next-interval">
               <div>Basso: ${forecast.end_of_next_month.low.toFixed(2)}</div>
               <div className="font-semibold text-violet-300">
