@@ -37,7 +37,7 @@ jobs:
           NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL || '' }}
         run: npm run build
       # TODO: pin full 40-char SHA before enabling in production (unverified prefix 983d773)
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       # TODO: pin full 40-char SHA before enabling in production (unverified prefix 56afc609e742)
       - uses: actions/upload-pages-artifact@v3
         with:
