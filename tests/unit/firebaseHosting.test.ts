@@ -85,13 +85,15 @@ test("firebase-preview.yml uses WIF, 7d expiry, fork protection, and pinned SHAs
   assert.match(wf, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(wf, /id-token:\s*write/);
   assert.match(wf, /pull-requests:\s*write/);
-  assert.match(wf, /expires:\s*7d/);
+  assert.match(wf, /--expires\s+7d/);
   assert.match(
     wf,
     /google-github-actions\/auth@7b53cdc2a387814ed14eec026287aac689ae8c9b/
   );
+  assert.doesNotMatch(wf, /action-hosting-deploy/);
   assert.match(
     wf,
-    /FirebaseExtended\/action-hosting-deploy@0cbcac4740c2bfb00d632f0b863b57713124eb5a/
+    /npx --yes firebase-tools@[0-9]+\.[0-9]+\.[0-9]+ hosting:channel:deploy/
   );
+  assert.match(wf, /gh pr comment/);
 });
