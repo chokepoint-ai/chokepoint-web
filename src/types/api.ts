@@ -91,3 +91,61 @@ export interface ProviderConfigPublic {
   key_status: KeyStatus;
   updated_at: string;
 }
+
+export type CostStatus = "estimated" | "unknown";
+
+export interface ProviderModelUsage {
+  provider: string;
+  model: string;
+  calls: number;
+  errors: number;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_cost_usd: number | null;
+  cost_status: CostStatus;
+}
+
+export interface MonthlyUsagePoint {
+  month: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_cost_usd: number | null;
+  cost_status: CostStatus;
+}
+
+export interface UsageSummaryResponse {
+  tenant_id: string;
+  month: string;
+  pricing_version: string;
+  disclaimer: string;
+  current_month: {
+    calls: number;
+    errors: number;
+    input_tokens: number;
+    output_tokens: number;
+    estimated_cost_usd: number | null;
+    cost_status: CostStatus;
+  };
+  by_provider_model: ProviderModelUsage[];
+  monthly_history: MonthlyUsagePoint[];
+}
+
+export interface ForecastInterval {
+  low: number;
+  expected: number;
+  high: number;
+}
+
+export interface UsageForecastResponse {
+  tenant_id: string;
+  month: string;
+  status: "ok" | "insufficient_history";
+  status_label: string;
+  disclaimer: string;
+  warning: string | null;
+  linear_pace_projection: number | null;
+  interval: ForecastInterval | null;
+  end_of_current_month: ForecastInterval | null;
+  end_of_next_month: ForecastInterval | null;
+}

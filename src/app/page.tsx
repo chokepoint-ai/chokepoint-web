@@ -5,6 +5,7 @@ import { BottleneckMapper } from "@/components/BottleneckMapper";
 import { LlmSettingsModal } from "@/components/LlmSettingsModal";
 import { ProofInspector } from "@/components/ProofInspector";
 import { StreamWorkspace } from "@/components/StreamWorkspace";
+import { UsageForecastPanel } from "@/components/UsageForecastPanel";
 import { getApiBaseUrl } from "@/lib/config";
 import type {
   BusinessContext,
@@ -14,6 +15,8 @@ import type {
   ProviderConfigPublic,
   Stage,
   UnitEconomics,
+  UsageForecastResponse,
+  UsageSummaryResponse,
 } from "@/types/api";
 
 const API_BASE = getApiBaseUrl();
@@ -42,12 +45,26 @@ export default function HomePage() {
   const [byokOpen, setByokOpen] = useState<boolean>(false);
   const [savingCtx, setSavingCtx] = useState<boolean>(false);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [usageSummary, setUsageSummary] = useState<UsageSummaryResponse | null>(null);
+  const [usageForecast, setUsageForecast] = useState<UsageForecastResponse | null>(null);
 
   useEffect(() => {
     void fetch(`${API_BASE}/api/v1/playbooks`)
       .then((res) => (res.ok ? res.json() : []))
       .then((data: Playbook[]) => setPlaybooks(data))
       .catch(() => setPlaybooks([]));
+    void fetch(`${API_BASE}/api/usage/summary`, {
+      headers: { "X-User-Id": DEV_USER_ID },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: UsageSummaryResponse | null) => setUsageSummary(data))
+      .catch(() => setUsageSummary(null));
+    void fetch(`${API_BASE}/api/usage/forecast`, {
+      headers: { "X-User-Id": DEV_USER_ID },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: UsageForecastResponse | null) => setUsageForecast(data))
+      .catch(() => setUsageForecast(null));
   }, []);
 
   async function handleSaveContext() {
@@ -229,6 +246,8 @@ export default function HomePage() {
         onSave={handleSaveByok}
         onRevoke={handleRevokeByok}
       />
+
+      <UsageForecastPanel summary={usageSummary} forecast={usageForecast} />
     </div>
   );
 }
