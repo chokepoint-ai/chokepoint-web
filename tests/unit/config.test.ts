@@ -6,8 +6,9 @@ import { getApiBaseUrl } from "../../src/lib/config.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
-test("getApiBaseUrl uses configurable URL and strips trailing slashes", () => {
-  assert.equal(getApiBaseUrl(undefined), "http://127.0.0.1:8000");
+test("getApiBaseUrl uses relative same-host path in production and 127.0.0.1 only in development", () => {
+  assert.equal(getApiBaseUrl(undefined, "production"), "");
+  assert.equal(getApiBaseUrl(undefined, "development"), "http://127.0.0.1:8000");
   assert.equal(getApiBaseUrl("https://api.example.test/"), "https://api.example.test");
 });
 
