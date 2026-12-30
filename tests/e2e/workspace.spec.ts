@@ -248,6 +248,8 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
     await page.goto("/");
 
     await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
     await expect(page.getByTestId("usage-byok-disclaimer")).toContainText("BYOK");
     await expect(page.getByTestId("usage-forecast-section")).toContainText("non stimato");
     await expect(page.getByTestId("forecast-current-interval")).toContainText("Atteso: $2.50");

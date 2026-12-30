@@ -6,6 +6,7 @@ import type { UsageForecastResponse, UsageSummaryResponse } from "@/types/api";
 interface UsageForecastPanelProps {
   summary: UsageSummaryResponse | null;
   forecast: UsageForecastResponse | null;
+  isDemoData?: boolean;
 }
 
 function formatCost(cost: number | null, status: "estimated" | "unknown"): string {
@@ -15,10 +16,16 @@ function formatCost(cost: number | null, status: "estimated" | "unknown"): strin
   return `$${cost.toFixed(4)}`;
 }
 
-export function UsageForecastPanel({ summary, forecast }: UsageForecastPanelProps) {
+export function UsageForecastPanel({
+  summary,
+  forecast,
+  isDemoData,
+}: UsageForecastPanelProps) {
   if (!summary && !forecast) {
     return null;
   }
+
+  const showDemoBadge = isDemoData ?? summary?.tenant_id === "local-dev-user";
 
   return (
     <section
@@ -27,9 +34,19 @@ export function UsageForecastPanel({ summary, forecast }: UsageForecastPanelProp
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-violet-400">
-            Consumo BYOK, Costo Stimato & Previsione
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-violet-400">
+              Consumo BYOK, Costo Stimato & Previsione
+            </h2>
+            {showDemoBadge && (
+              <span
+                data-testid="demo-data-badge"
+                className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300"
+              >
+                Dati dimostrativi
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs text-slate-400" data-testid="usage-byok-disclaimer">
             {forecast?.disclaimer ??
               summary?.disclaimer ??
