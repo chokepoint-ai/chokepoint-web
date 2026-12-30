@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 async function mockBackendApis(page: Page): Promise<void> {
@@ -279,5 +281,105 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
       "Previsione non disponibile"
     );
     await expect(page.getByTestId("forecast-insufficient-msg")).toHaveCount(0);
+  });
+
+  test("5. static export has no 127.0.0.1 and loads cleanly under firebase.json CSP", async ({
+    page,
+  }) => {
+    await mockBackendApis(page);
+    await page.goto("/");
+
+    await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
+    await expect(page.getByTestId("usage-byok-disclaimer")).toContainText("BYOK");
+    await expect(page.getByTestId("usage-forecast-section")).toContainText("non stimato");
+    await expect(page.getByTestId("forecast-current-interval")).toContainText("Atteso: $2.50");
+    await expect(page.getByTestId("forecast-next-interval")).toContainText("Atteso: $2.80");
+  });
+
+  test("4. demo badge shows when summary fails and unavailable forecast is distinct from insufficient history", async ({
+    page,
+  }) => {
+    await mockBackendApis(page);
+
+    // Case A: summary fails, forecast returns demo data -> demo badge still visible
+    await page.route("**/api/usage/summary", async (route) => {
+      await route.fulfill({ status: 500, body: "error" });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
+
+    // Case B: summary ok, forecast fails -> shows unavailable message, NOT insufficient history
+    await mockBackendApis(page);
+    await page.route("**/api/usage/forecast", async (route) => {
+      await route.fulfill({ status: 500, body: "error" });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("forecast-unavailable-msg")).toContainText(
+      "Previsione non disponibile"
+    );
+    await expect(page.getByTestId("forecast-insufficient-msg")).toHaveCount(0);
+  });
+
+  test("5. static export has no 127.0.0.1 and loads cleanly under firebase.json CSP", async ({
+    page,
+  }) => {
+    const outDir = path.resolve(process.cwd(), "out");
+    const stack = [outDir];
+    while (stack.length > 0) {
+      const dir = stack.pop()!;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          stack.push(full);
+        } else if (entry.name.endsWith(".html") || entry.name.endsWith(".js")) {
+          const content = fs.readFileSync(full, "utf-8");
+          expect(content).not.toContain("127.0.0.1");
+        }
+      }
+    }
+
+    const firebaseCfg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "firebase.json"), "utf-8")
+    ) as {
+      hosting: {
+        headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+      };
+    };
+    const csp = firebaseCfg.hosting.headers
+      .find((h) => h.source === "**")
+      ?.headers.find((h) => h.key === "Content-Security-Policy")?.value;
+    expect(csp).toBeTruthy();
+
+    await mockBackendApis(page);
+    await page.route("**/*", async (route) => {
+      const url = route.request().url();
+      if (url.startsWith("http://127.0.0.1:") && !url.includes("/api/")) {
+        const response = await route.fetch();
+        const headers = { ...response.headers() };
+        if ((headers["content-type"] ?? "").includes("text/html")) {
+          headers["content-security-policy"] = csp!;
+        }
+        await route.fulfill({ response, headers });
+        return;
+      }
+      await route.fallback();
+    });
+
+    const cspViolations: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && msg.text().toLowerCase().includes("content security policy")) {
+        cspViolations.push(msg.text());
+      }
+    });
+    page.on("pageerror", (err) => {
+      cspViolations.push(err.message);
+    });
+
+    await page.goto("/");
+    await expect(page.getByTestId("bottleneck-conversion")).toBeVisible();
+    expect(cspViolations).toEqual([]);
   });
 });

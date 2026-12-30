@@ -50,7 +50,11 @@ test("firebase.json configures security headers, cache control, noindex, and /ap
   ]) {
     assert.ok(headerMap.has(requiredKey), `Missing security header ${requiredKey}`);
   }
-  assert.match(headerMap.get("Content-Security-Policy") ?? "", /frame-ancestors 'none'/);
+  const csp = headerMap.get("Content-Security-Policy") ?? "";
+  assert.match(csp, /frame-ancestors 'none'/);
+  const scriptSrc = csp.split(";").find((d) => d.trim().startsWith("script-src")) ?? "";
+  assert.ok(scriptSrc.includes("'sha256-"), "script-src must use SHA-256 hashes");
+  assert.equal(scriptSrc.includes("'unsafe-inline'"), false, "script-src must not allow unsafe-inline");
   assert.equal(headerMap.get("X-Content-Type-Options"), "nosniff");
   assert.equal(headerMap.get("X-Frame-Options"), "DENY");
   assert.match(headerMap.get("X-Robots-Tag") ?? "", /noindex/);
