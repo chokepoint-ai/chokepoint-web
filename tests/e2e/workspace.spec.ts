@@ -255,4 +255,29 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
     await expect(page.getByTestId("forecast-current-interval")).toContainText("Atteso: $2.50");
     await expect(page.getByTestId("forecast-next-interval")).toContainText("Atteso: $2.80");
   });
+
+  test("4. demo badge shows when summary fails and unavailable forecast is distinct from insufficient history", async ({
+    page,
+  }) => {
+    await mockBackendApis(page);
+
+    // Case A: summary fails, forecast returns demo data -> demo badge still visible
+    await page.route("**/api/usage/summary", async (route) => {
+      await route.fulfill({ status: 500, body: "error" });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("usage-forecast-section")).toBeVisible();
+    await expect(page.getByTestId("demo-data-badge")).toHaveText("Dati dimostrativi");
+
+    // Case B: summary ok, forecast fails -> shows unavailable message, NOT insufficient history
+    await mockBackendApis(page);
+    await page.route("**/api/usage/forecast", async (route) => {
+      await route.fulfill({ status: 500, body: "error" });
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("forecast-unavailable-msg")).toContainText(
+      "Previsione non disponibile"
+    );
+    await expect(page.getByTestId("forecast-insufficient-msg")).toHaveCount(0);
+  });
 });
