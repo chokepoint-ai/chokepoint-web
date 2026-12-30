@@ -40,6 +40,19 @@ test("all GitHub Actions workflows enforce minimal permissions, no pull_request_
       `${file} must NEVER use pull_request_target`
     );
 
+    if (file === "ci.yml") {
+      assert.equal(
+        raw.includes("gitleaks-action"),
+        false,
+        "ci.yml must NOT use paid gitleaks-action"
+      );
+      assert.ok(
+        raw.includes("sha256sum -c") &&
+          raw.includes("gitleaks detect --source . --redact --verbose"),
+        "ci.yml must verify SHA-256 of open-source gitleaks binary and run detect"
+      );
+    }
+
     if (file !== "dependabot-automerge.yml") {
       assert.equal(
         raw.includes("gh pr merge --auto"),
@@ -79,6 +92,7 @@ test("dependabot-automerge.yml restricts auto-merge to dependabot minor/patch up
 
   const mergeStep = (job.steps ?? []).find((s) => (s.run ?? "").includes("gh pr merge --auto --squash"));
   assert.ok(mergeStep, "Expected gh pr merge --auto --squash step");
+  assert.equal((mergeStep.run ?? "").includes("--admin"), false, "Must never use --admin");
   assert.ok(
     (mergeStep.if ?? "").includes("version-update:semver-minor") &&
       (mergeStep.if ?? "").includes("version-update:semver-patch"),
@@ -89,4 +103,29 @@ test("dependabot-automerge.yml restricts auto-merge to dependabot minor/patch up
     false,
     "Auto-merge must NEVER allow semver-major"
   );
+});
+
+test("dependabot.yml ignores semver-major and groups minor/patch updates", () => {
+  const depPath = path.resolve(WORKFLOWS_DIR, "../dependabot.yml");
+  const raw = fs.readFileSync(depPath, "utf-8");
+  const doc = yaml.load(raw) as {
+    updates?: Array<{
+      "package-ecosystem"?: string;
+      ignore?: Array<{ "update-types"?: string[] }>;
+      groups?: Record<string, { "update-types"?: string[] }>;
+    }>;
+  };
+  assert.equal(doc.updates?.length, 2);
+  for (const upd of doc.updates ?? []) {
+    const ignored = upd.ignore?.flatMap((i) => i["update-types"] ?? []) ?? [];
+    assert.ok(
+      ignored.includes("version-update:semver-major"),
+      `${upd["package-ecosystem"]} must ignore semver-major`
+    );
+    const grouped = upd.groups?.["minor-and-patch"]?.["update-types"] ?? [];
+    assert.ok(
+      grouped.includes("minor") && grouped.includes("patch"),
+      `${upd["package-ecosystem"]} must group minor and patch`
+    );
+  }
 });
