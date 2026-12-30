@@ -28,9 +28,9 @@ npm run build         # Export statico in out/
 npx playwright test   # Test E2E su out/ con API simulate
 ```
 
-## Variabili d'ambiente & Dominio
-- `NEXT_PUBLIC_API_BASE_URL`: URL base del backend API (es. `http://127.0.0.1:8000`).
-- Dominio GitHub Pages dedicato: `chokepoint-ai.lucasacchi.net` (tramite `public/CNAME`, servito alla radice `/`).
+## Variabili d'ambiente, Hosting & Dominio
+- `NEXT_PUBLIC_API_BASE_URL`: URL base del backend API (vuoto = percorso relativo `/api` sullo stesso host Firebase Hosting; `http://127.0.0.1:8000` solo in sviluppo locale).
+- **Hosting & Dominio:** il sito statico (`out/`) è servito da **Firebase Hosting** alla radice `/` sul dominio `chokepoint-ai.lucasacchi.net` (e sull'indirizzo di sviluppo `chokepoint-ai-dev.web.app`). Gli header di sicurezza risiedono esclusivamente in `firebase.json` (nessun deploy su GitHub Pages, nessuna regola Cloudflare). Il deploy live su `main` e le anteprime temporanee delle PR avvengono via GitHub Actions tramite Workload Identity Federation (nessuna chiave JSON).
 
 ## Licenza
 
