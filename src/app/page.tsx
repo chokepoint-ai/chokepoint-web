@@ -22,6 +22,49 @@ import type {
 const API_BASE = getApiBaseUrl();
 const DEV_USER_ID = "local-dev-user";
 
+const DEMO_USAGE_SUMMARY: UsageSummaryResponse = {
+  tenant_id: DEV_USER_ID,
+  month: "2026-12",
+  pricing_version: "2026-12-30.v3",
+  disclaimer:
+    "Stima indicativa basata sui prezzi di listino pubblici; il conto reale è quello del tuo provider BYOK.",
+  current_month: {
+    calls: 12,
+    errors: 0,
+    input_tokens: 150000,
+    output_tokens: 30000,
+    estimated_cost_usd: 1.25,
+    cost_status: "estimated",
+  },
+  by_provider_model: [
+    {
+      provider: "openai",
+      model: "gpt-4o-mini",
+      calls: 10,
+      errors: 0,
+      input_tokens: 100000,
+      output_tokens: 20000,
+      estimated_cost_usd: 0.45,
+      cost_status: "estimated",
+    },
+  ],
+  monthly_history: [],
+};
+
+const DEMO_USAGE_FORECAST: UsageForecastResponse = {
+  tenant_id: DEV_USER_ID,
+  month: "2026-12",
+  status: "ok",
+  status_label: "stima attiva",
+  warning: null,
+  disclaimer:
+    "Stima indicativa basata sui prezzi di listino pubblici; il conto reale è quello del tuo provider BYOK.",
+  linear_pace_projection: 2.4,
+  interval: { low: 2.1, expected: 2.5, high: 2.9 },
+  end_of_current_month: { low: 2.1, expected: 2.5, high: 2.9 },
+  end_of_next_month: { low: 2.3, expected: 2.8, high: 3.4 },
+};
+
 const DEFAULT_CONTEXT: BusinessContext = {
   id: "ctx-local-1",
   user_id: DEV_USER_ID,
@@ -58,13 +101,13 @@ export default function HomePage() {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: UsageSummaryResponse | null) => setUsageSummary(data))
-      .catch(() => setUsageSummary(null));
+      .catch(() => setUsageSummary(DEMO_USAGE_SUMMARY));
     void fetch(`${API_BASE}/api/usage/forecast`, {
       headers: { "X-User-Id": DEV_USER_ID },
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: UsageForecastResponse | null) => setUsageForecast(data))
-      .catch(() => setUsageForecast(null));
+      .catch(() => setUsageForecast(DEMO_USAGE_FORECAST));
   }, []);
 
   async function handleSaveContext() {
