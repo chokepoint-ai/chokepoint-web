@@ -12,9 +12,12 @@ test("getApiBaseUrl uses relative same-host path in production and 127.0.0.1 onl
   assert.equal(getApiBaseUrl("https://api.example.test/"), "https://api.example.test");
 });
 
-test("root deployment uses public/CNAME and has no basePath or assetPrefix", () => {
-  const cname = fs.readFileSync(path.join(ROOT, "public/CNAME"), "utf-8").trim();
-  assert.equal(cname, "chokepoint-ai.lucasacchi.net");
+test("root deployment has no GitHub Pages CNAME and no basePath or assetPrefix", () => {
+  assert.equal(
+    fs.existsSync(path.join(ROOT, "public/CNAME")),
+    false,
+    "public/CNAME is only for GitHub Pages and must be removed",
+  );
 
   const nextCfg = fs.readFileSync(path.join(ROOT, "next.config.ts"), "utf-8");
   assert.equal(nextCfg.includes("basePath"), false);
