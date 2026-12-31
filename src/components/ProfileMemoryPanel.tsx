@@ -123,7 +123,7 @@ export function ProfileMemoryPanel({
       }
       setConfirmDelete(false);
       onSessionExpired?.();
-      setFeedback("Account e dati associati eliminati (scadenza retention 30 giorni).");
+      setFeedback("Account e dati eliminati subito. I log tecnici, senza contenuti, si cancellano da soli entro 30 giorni.");
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Errore cancellazione account.");
     } finally {

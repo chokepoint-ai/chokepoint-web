@@ -50,6 +50,15 @@ test("page.tsx routes all API calls through apiFetch without raw fetch or X-User
   assert.match(pageSrc, /apiFetch/);
 });
 
+test("ProfileMemoryPanel shows approved account deletion retention message", () => {
+  const profileSrc = fs.readFileSync(path.join(ROOT, "src/components/ProfileMemoryPanel.tsx"), "utf8");
+  assert.match(
+    profileSrc,
+    /Account e dati eliminati subito\. I log tecnici, senza contenuti, si cancellano da soli entro 30 giorni\./
+  );
+  assert.doesNotMatch(profileSrc, /scadenza retention 30 giorni/i);
+});
+
 test("App Check uses public ReCaptchaEnterprise site key and firebase client enforces inMemoryPersistence", () => {
   assert.equal(
     resolveRecaptchaSiteKey(undefined),
