@@ -315,15 +315,27 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
 
     await mockBackendApis(page);
     await page.route("**/*", async (route) => {
-      const url = route.request().url();
-      if (url.startsWith("http://127.0.0.1:") && !url.includes("/api/")) {
-        const response = await route.fetch();
-        const headers = { ...response.headers() };
-        if ((headers["content-type"] ?? "").includes("text/html")) {
-          headers["content-security-policy"] = csp!;
+      const req = route.request();
+      const url = req.url();
+      if (
+        req.resourceType() === "document" &&
+        url.startsWith("http://127.0.0.1:") &&
+        !url.includes("/api/")
+      ) {
+        const parsed = new URL(url);
+        const rel = parsed.pathname === "/" ? "index.html" : `${parsed.pathname.replace(/^\/+/, "")}.html`;
+        const htmlPath = path.join(outDir, rel);
+        if (fs.existsSync(htmlPath)) {
+          await route.fulfill({
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "content-security-policy": csp!,
+            },
+            body: fs.readFileSync(htmlPath),
+          });
+          return;
         }
-        await route.fulfill({ response, headers });
-        return;
       }
       await route.fallback();
     });
