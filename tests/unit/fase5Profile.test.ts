@@ -21,17 +21,33 @@ test("legal placeholders live in dedicated module and contain no final legal pro
   assert.match(TERMS_ACCEPTANCE_PLACEHOLDER, /segnaposto/i);
 });
 
-test("buildApiRequestInit always sets credentials=include and attaches CSRF token on mutations", () => {
+test("buildApiRequestInit always sets credentials=include and attaches X-Requested-With on mutations", () => {
   const getInit = buildApiRequestInit("GET");
   assert.equal(getInit.credentials, "include");
   const getHeaders = new Headers(getInit.headers);
   assert.equal(getHeaders.has("X-CSRF-Token"), false);
+  assert.equal(getHeaders.has("X-Requested-With"), false);
+
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    const mutInit = buildApiRequestInit(method, { ok: true });
+    assert.equal(mutInit.credentials, "include");
+    const mutHeaders = new Headers(mutInit.headers);
+    assert.equal(mutHeaders.get("X-Requested-With"), "XMLHttpRequest");
+    assert.equal(mutHeaders.has("X-CSRF-Token"), false);
+  }
 
   const postInit = buildApiRequestInit("POST", { ok: true }, { csrfToken: "csrf-abc" });
-  assert.equal(postInit.credentials, "include");
   const postHeaders = new Headers(postInit.headers);
   assert.equal(postHeaders.get("X-CSRF-Token"), "csrf-abc");
+  assert.equal(postHeaders.get("X-Requested-With"), "XMLHttpRequest");
   assert.equal(postHeaders.get("Content-Type"), "application/json");
+});
+
+test("page.tsx routes all API calls through apiFetch without raw fetch or X-User-Id", () => {
+  const pageSrc = fs.readFileSync(path.join(ROOT, "src/app/page.tsx"), "utf8");
+  assert.doesNotMatch(pageSrc, /\bfetch\s*\(/);
+  assert.doesNotMatch(pageSrc, /X-User-Id/);
+  assert.match(pageSrc, /apiFetch/);
 });
 
 test("App Check uses public ReCaptchaEnterprise site key and firebase client enforces inMemoryPersistence", () => {

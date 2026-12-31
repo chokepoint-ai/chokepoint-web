@@ -3,6 +3,7 @@ import { getApiBaseUrl } from "./config.ts";
 export interface ApiRequestOptions {
   csrfToken?: string | null;
   appCheckToken?: string | null;
+  bearerToken?: string | null;
 }
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -33,6 +34,7 @@ export function buildApiRequestInit(
     headers.set("Content-Type", "application/json");
   }
   if (MUTATING_METHODS.has(upperMethod)) {
+    headers.set("X-Requested-With", "XMLHttpRequest");
     const csrf = options.csrfToken ?? readCsrfCookie();
     if (csrf) {
       headers.set("X-CSRF-Token", csrf);
@@ -40,6 +42,9 @@ export function buildApiRequestInit(
   }
   if (options.appCheckToken) {
     headers.set("X-Firebase-AppCheck", options.appCheckToken);
+  }
+  if (options.bearerToken) {
+    headers.set("Authorization", `Bearer ${options.bearerToken}`);
   }
 
   return {
