@@ -315,15 +315,27 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
 
     await mockBackendApis(page);
     await page.route("**/*", async (route) => {
-      const url = route.request().url();
-      if (url.startsWith("http://127.0.0.1:") && !url.includes("/api/")) {
-        const response = await route.fetch();
-        const headers = { ...response.headers() };
-        if ((headers["content-type"] ?? "").includes("text/html")) {
-          headers["content-security-policy"] = csp!;
+      const req = route.request();
+      const url = req.url();
+      if (
+        req.resourceType() === "document" &&
+        url.startsWith("http://127.0.0.1:") &&
+        !url.includes("/api/")
+      ) {
+        const parsed = new URL(url);
+        const rel = parsed.pathname === "/" ? "index.html" : `${parsed.pathname.replace(/^\/+/, "")}.html`;
+        const htmlPath = path.join(outDir, rel);
+        if (fs.existsSync(htmlPath)) {
+          await route.fulfill({
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "content-security-policy": csp!,
+            },
+            body: fs.readFileSync(htmlPath),
+          });
+          return;
         }
-        await route.fulfill({ response, headers });
-        return;
       }
       await route.fallback();
     });
@@ -341,5 +353,82 @@ test.describe("3-Panel Static Workspace E2E (mocked API)", () => {
     await page.goto("/");
     await expect(page.getByTestId("bottleneck-conversion")).toBeVisible();
     expect(cspViolations).toEqual([]);
+  });
+
+  test("6. new user auth mock rejects /session with 403 until /bootstrap with Bearer completes", async ({
+    page,
+  }) => {
+    await mockBackendApis(page);
+    let bootstrapped = false;
+    await page.route("**/api/v1/auth/bootstrap", async (route) => {
+      const authHeader = await route.request().headerValue("authorization");
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        await route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Missing bearer token" }),
+        });
+        return;
+      }
+      bootstrapped = true;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ tenant_id: "t-e2e-new", role: "owner" }),
+      });
+    });
+    await page.route("**/api/v1/auth/session", async (route) => {
+      if (!bootstrapped) {
+        await route.fulfill({
+          status: 403,
+          contentType: "application/json",
+          body: JSON.stringify({
+            detail: "Tenant claim missing; complete /api/v1/auth/bootstrap",
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ tenant_id: "t-e2e-new", role: "owner" }),
+      });
+    });
+
+    await page.goto("/");
+    const result = await page.evaluate(async () => {
+      const preSession = await fetch("/api/v1/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_token: "token-no-claims" }),
+      });
+      const boot = await fetch("/api/v1/auth/bootstrap", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer token-no-claims",
+        },
+        body: JSON.stringify({
+          us_residence_declared: true,
+          terms_accepted: true,
+          declaration_text_version: "2026-12-30",
+        }),
+      });
+      const postSession = await fetch("/api/v1/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_token: "token-with-claims" }),
+      });
+      return {
+        preStatus: preSession.status,
+        preBody: await preSession.json(),
+        bootStatus: boot.status,
+        postStatus: postSession.status,
+      };
+    });
+    expect(result.preStatus).toBe(403);
+    expect(result.preBody.detail).toContain("Tenant claim missing");
+    expect(result.bootStatus).toBe(200);
+    expect(result.postStatus).toBe(200);
   });
 });

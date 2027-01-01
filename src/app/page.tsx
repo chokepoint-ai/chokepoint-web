@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { AuthPanel } from "@/components/AuthPanel";
 import { BottleneckMapper } from "@/components/BottleneckMapper";
 import { LlmSettingsModal } from "@/components/LlmSettingsModal";
+import { ProfileMemoryPanel } from "@/components/ProfileMemoryPanel";
 import { ProofInspector } from "@/components/ProofInspector";
 import { StreamWorkspace } from "@/components/StreamWorkspace";
 import { UsageForecastPanel } from "@/components/UsageForecastPanel";
-import { getApiBaseUrl } from "@/lib/config";
+import { apiFetch } from "@/lib/apiClient";
+import { getOptionalAppCheckToken } from "@/lib/firebaseClient";
 import type {
   BusinessContext,
   ExecutionStream,
@@ -19,11 +22,10 @@ import type {
   UsageSummaryResponse,
 } from "@/types/api";
 
-const API_BASE = getApiBaseUrl();
-const DEV_USER_ID = "local-dev-user";
+const DEMO_USER_ID = "demo-tenant";
 
 const DEMO_USAGE_SUMMARY: UsageSummaryResponse = {
-  tenant_id: DEV_USER_ID,
+  tenant_id: DEMO_USER_ID,
   month: "2026-12",
   pricing_version: "2026-12-30.v3",
   disclaimer:
@@ -52,7 +54,7 @@ const DEMO_USAGE_SUMMARY: UsageSummaryResponse = {
 };
 
 const DEMO_USAGE_FORECAST: UsageForecastResponse = {
-  tenant_id: DEV_USER_ID,
+  tenant_id: DEMO_USER_ID,
   month: "2026-12",
   status: "ok",
   status_label: "stima attiva",
@@ -67,7 +69,7 @@ const DEMO_USAGE_FORECAST: UsageForecastResponse = {
 
 const DEFAULT_CONTEXT: BusinessContext = {
   id: "ctx-local-1",
-  user_id: DEV_USER_ID,
+  user_id: DEMO_USER_ID,
   stage: "mvp",
   funnel_stages: {
     acquisition: "SEO & Content",
@@ -90,21 +92,21 @@ export default function HomePage() {
   const [streamError, setStreamError] = useState<string | null>(null);
   const [usageSummary, setUsageSummary] = useState<UsageSummaryResponse | null>(null);
   const [usageForecast, setUsageForecast] = useState<UsageForecastResponse | null>(null);
+  const [sessionAuthenticated, setSessionAuthenticated] = useState<boolean>(false);
 
   useEffect(() => {
-    void fetch(`${API_BASE}/api/v1/playbooks`)
+    void apiFetch("/api/v1/profile/memory")
+      .then((res) => setSessionAuthenticated(res.ok))
+      .catch(() => setSessionAuthenticated(false));
+    void apiFetch("/api/v1/playbooks")
       .then((res) => (res.ok ? res.json() : []))
       .then((data: Playbook[]) => setPlaybooks(data))
       .catch(() => setPlaybooks([]));
-    void fetch(`${API_BASE}/api/usage/summary`, {
-      headers: { "X-User-Id": DEV_USER_ID },
-    })
+    void apiFetch("/api/usage/summary")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: UsageSummaryResponse | null) => setUsageSummary(data))
       .catch(() => setUsageSummary(DEMO_USAGE_SUMMARY));
-    void fetch(`${API_BASE}/api/usage/forecast`, {
-      headers: { "X-User-Id": DEV_USER_ID },
-    })
+    void apiFetch("/api/usage/forecast")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: UsageForecastResponse | null) => setUsageForecast(data))
       .catch(() => setUsageForecast(DEMO_USAGE_FORECAST));
@@ -114,14 +116,8 @@ export default function HomePage() {
     setSavingCtx(true);
     setStreamError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/context`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-User-Id": DEV_USER_ID,
-        },
-        body: JSON.stringify(context),
-      });
+      const appCheckToken = await getOptionalAppCheckToken();
+      const res = await apiFetch("/api/v1/context", "POST", context, { appCheckToken });
       if (res.ok) {
         const saved = (await res.json()) as BusinessContext;
         setContext(saved);
@@ -132,14 +128,8 @@ export default function HomePage() {
   }
 
   async function handleSaveByok(payload: LlmSettingsRequest) {
-    const res = await fetch(`${API_BASE}/api/v1/settings/llm`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "X-User-Id": DEV_USER_ID,
-      },
-      body: JSON.stringify(payload),
-    });
+    const appCheckToken = await getOptionalAppCheckToken();
+    const res = await apiFetch("/api/v1/settings/llm", "PUT", payload, { appCheckToken });
     if (!res.ok) {
       const errBody = (await res.json()) as { detail?: string };
       throw new Error(errBody.detail ?? "Verifica credenziale BYOK fallita");
@@ -149,10 +139,8 @@ export default function HomePage() {
   }
 
   async function handleRevokeByok() {
-    await fetch(`${API_BASE}/api/v1/settings/llm`, {
-      method: "DELETE",
-      headers: { "X-User-Id": DEV_USER_ID },
-    });
+    const appCheckToken = await getOptionalAppCheckToken();
+    await apiFetch("/api/v1/settings/llm", "DELETE", undefined, { appCheckToken });
     setByokConfig(null);
   }
 
@@ -163,14 +151,8 @@ export default function HomePage() {
     prompt: string;
   }) {
     setStreamError(null);
-    const res = await fetch(`${API_BASE}/api/v1/streams`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-User-Id": DEV_USER_ID,
-      },
-      body: JSON.stringify(payload),
-    });
+    const appCheckToken = await getOptionalAppCheckToken();
+    const res = await apiFetch("/api/v1/streams", "POST", payload, { appCheckToken });
     if (!res.ok) {
       const errBody = (await res.json()) as { detail?: string };
       setStreamError(errBody.detail ?? "Richiesta bloccata dal guardrail backend");
@@ -183,14 +165,13 @@ export default function HomePage() {
 
   async function handleGenerateProof(streamId: string) {
     setStreamError(null);
-    const res = await fetch(`${API_BASE}/api/v1/streams/${streamId}/advance`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-User-Id": DEV_USER_ID,
-      },
-      body: JSON.stringify({ target_status: "awaiting_proof" }),
-    });
+    const appCheckToken = await getOptionalAppCheckToken();
+    const res = await apiFetch(
+      `/api/v1/streams/${streamId}/advance`,
+      "POST",
+      { target_status: "awaiting_proof" },
+      { appCheckToken }
+    );
     if (!res.ok) {
       const errBody = (await res.json()) as { detail?: string };
       setStreamError(errBody.detail ?? "Errore generazione Proof Artifact");
@@ -202,14 +183,13 @@ export default function HomePage() {
 
   async function handleApproveStream(streamId: string) {
     setStreamError(null);
-    const res = await fetch(`${API_BASE}/api/v1/streams/${streamId}/advance`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-User-Id": DEV_USER_ID,
-      },
-      body: JSON.stringify({ target_status: "approved", human_approved: true }),
-    });
+    const appCheckToken = await getOptionalAppCheckToken();
+    const res = await apiFetch(
+      `/api/v1/streams/${streamId}/advance`,
+      "POST",
+      { target_status: "approved", human_approved: true },
+      { appCheckToken }
+    );
     if (!res.ok) {
       const errBody = (await res.json()) as { detail?: string };
       setStreamError(errBody.detail ?? "Approvazione bloccata");
@@ -291,6 +271,17 @@ export default function HomePage() {
       />
 
       <UsageForecastPanel summary={usageSummary} forecast={usageForecast} />
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <AuthPanel
+          authenticated={sessionAuthenticated}
+          onSessionChange={setSessionAuthenticated}
+        />
+        <ProfileMemoryPanel
+          authenticated={sessionAuthenticated}
+          onSessionExpired={() => setSessionAuthenticated(false)}
+        />
+      </div>
     </div>
   );
 }
